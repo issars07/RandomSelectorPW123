@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Random Name Selector</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .highlight {
+            animation: flash-highlight 0.2s infinite alternate;
+        }
+        @keyframes flash-highlight {
+            from { background-color: #e5e7eb; transform: scale(1); }
+            to { background-color: #10B981; color: white; transform: scale(1.05); }
+        }
+        .selected {
+            animation: selected-highlight 1s ease-in-out;
+            transform: scale(1.1);
+        }
+        @keyframes selected-highlight {
+            0% { transform: scale(1); background-color: #e5e7eb; color: #1f2937;}
+            50% { transform: scale(1.1); background-color: #10B981; color: white; }
+            100% { transform: scale(1.1); background-color: #10B981; color: white; }
+        }
+        .dimmed {
+            opacity: 0.5;
+            filter: grayscale(80%);
+            pointer-events: none;
+            background-color: #4B5563 !important; /* Darker background for dimmed state */
+            color: #d1d5db !important; /* Lighter text for dimmed state */
+        }
+        .last-selected {
+            background-color: #3b82f6; /* Vibrant blue background for the last selected name */
+            color: white;
+            font-weight: bold;
+        }
+        .report-button-base {
+            transition: all 0.3s ease;
+            background-color: #10B981;
+            color: white;
+            font-weight: 600;
+            padding: 0.75rem 1.5rem;
+            border-radius: 9999px;
+            border: none;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        .report-button-base:hover {
+            background-color: #059669;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 8px -2px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        .report-button-base:active {
+            transform: translateY(0);
+            box-shadow: none;
+        }
+        .report-button-base:disabled {
+            background-color: #6B7280;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        .comment-icon {
+            cursor: pointer;
+            width: 20px;
+            height: 20px;
+            fill: currentColor;
+            margin-left: 8px;
+            opacity: 0.8;
+            transition: opacity 0.2s ease;
+        }
+        .comment-icon:hover {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen p-4 flex flex-col items-center">
+
+    <div class="container mx-auto p-8 bg-gray-800 rounded-2xl shadow-2xl space-y-8 max-w-6xl">
+        <h1 class="text-4xl md:text-5xl font-extrabold text-center text-green-400 mb-6">Random Name Selector</h1>
+
+        <!-- Admin Login Section - Visible by default -->
+        <div id="adminLoginSection" class="bg-gray-700 p-6 rounded-xl shadow-lg">
+            <h2 class="text-2xl font-bold mb-4 text-center">Admin Access</h2>
+            <div class="flex flex-col items-center space-y-4">
+                <input type="password" id="passwordInput" placeholder="Enter password" class="w-full max-w-xs p-3 rounded-lg bg-gray-600 text-center focus:outline-none focus:ring-2 focus:ring-green-500 text-lg"/>
+                <button id="loginBtn" class="report-button-base bg-green-500 hover:bg-green-600 w-full max-w-xs">Log In</button>
+            </div>
+        </div>
+
+        <!-- Admin Controls - Hidden by default, shown after login -->
+        <div id="adminControlsSection" class="hidden">
+            <!-- File Upload Section -->
+            <div id="fileUploadSection" class="bg-gray-700 p-6 rounded-xl shadow-lg">
+                <h2 class="text-2xl font-bold mb-4 text-center">Step 1: Upload Names</h2>
+                <label for="csvFile" class="block text-center text-lg font-medium mb-2">Select a CSV or Excel file:</label>
+                <input type="file" id="csvFile" accept=".csv, .xlsx" class="block w-full text-sm text-gray-400
+                    file:mr-4 file:py-2 file:px-4
+                    file:rounded-full file:border-0
+                    file:text-sm file:font-semibold
+                    file:bg-green-500 file:text-white
+                    hover:file:bg-green-600 cursor-pointer"/>
+                <div id="fileStatus" class="mt-4 text-center text-sm text-gray-400">Please upload a file to begin.</div>
+            </div>
+
+            <!-- Admin Settings & Spin Button -->
+            <div class="bg-gray-700 p-6 rounded-xl shadow-lg flex flex-col md:flex-row items-center justify-between space-y-4 md:space-y-0 md:space-x-4">
+                <div class="flex-1 w-full md:w-auto">
+                    <h2 class="text-2xl font-bold mb-4 text-center md:text-left">Step 2: Set Rules</h2>
+                    <div class="flex flex-col sm:flex-row sm:space-x-4 space-y-4 sm:space-y-0 items-center justify-center">
+                        <div class="flex items-center space-x-2">
+                            <label for="numToSelect" class="text-lg font-medium">Select:</label>
+                            <input type="number" id="numToSelect" value="1" min="1" class="w-16 p-2 rounded-lg bg-gray-600 text-center focus:outline-none focus:ring-2 focus:ring-green-500"/>
+                            <span class="text-lg">name(s)</span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <label for="spinDuration" class="text-lg font-medium">Duration:</label>
+                            <input type="number" id="spinDuration" value="5" min="1" class="w-16 p-2 rounded-lg bg-gray-600 text-center focus:outline-none focus:ring-2 focus:ring-green-500"/>
+                            <span class="text-lg">seconds</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="w-full md:w-auto flex flex-col space-y-2">
+                    <button id="startSpinBtn" class="w-full md:w-auto report-button-base bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 disabled:from-gray-500 disabled:to-gray-600">Start Spinning</button>
+                    <button id="logoutBtn" class="w-full md:w-auto report-button-base bg-gray-600 hover:bg-gray-700">Log Out</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Names Display (Always visible) -->
+        <div class="bg-gray-700 p-6 rounded-xl shadow-lg">
+            <h2 class="text-2xl font-bold mb-4 text-center">All Participants</h2>
+            <div id="namesDisplay" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 p-4 min-h-[100px] bg-gray-800 rounded-lg">
+                <!-- Names will be dynamically inserted here -->
+                <div class="text-center text-gray-500 p-4">Upload a file to see names.</div>
+            </div>
+        </div>
+
+        <!-- Selected Names & Report Section (Always visible) -->
+        <div class="bg-gray-700 p-6 rounded-xl shadow-lg">
+            <h2 class="text-2xl font-bold mb-4 text-center">Selected Names</h2>
+            <div id="selectedNamesDisplay" class="p-4 min-h-[50px] bg-gray-800 rounded-lg border border-green-500">
+                <!-- Selected names will be dynamically inserted here -->
+                <div class="text-center text-gray-500 p-4 w-full">No names selected yet.</div>
+            </div>
+            
+            <div class="flex flex-wrap justify-center gap-4 mt-6">
+                <button id="generateReportBtn" class="report-button-base disabled:from-gray-500 disabled:to-gray-600">Generate Report</button>
+                <button id="clearLastDrawBtn" class="report-button-base bg-yellow-500 hover:bg-yellow-600 disabled:from-gray-500 disabled:to-gray-600">Clear Last Draw</button>
+                <button id="clearAllBtn" class="report-button-base bg-red-500 hover:bg-red-600 disabled:from-gray-500 disabled:to-gray-600">Clear All</button>
+            </div>
+            
+            <div id="reportContainer" class="hidden mt-6 bg-gray-800 p-4 rounded-lg">
+                <h3 class="text-xl font-semibold mb-2">Selection Report</h3>
+                <pre id="reportContent" class="bg-gray-900 p-4 rounded-md text-sm whitespace-pre-wrap"></pre>
+                <div class="flex justify-end mt-4">
+                    <button id="copyReportBtn" class="report-button-base text-xs bg-gray-600 hover:bg-gray-700">Copy to Clipboard</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Modal for Alerts -->
+    <div id="customAlert" class="fixed inset-0 bg-gray-900 bg-opacity-75 z-50 hidden items-center justify-center p-4">
+        <div class="bg-gray-700 p-8 rounded-lg shadow-2xl max-w-sm w-full space-y-4 text-center">
+            <h3 id="alertTitle" class="text-xl font-bold text-green-400"></h3>
+            <p id="alertMessage" class="text-gray-200"></p>
+            <div class="flex justify-center space-x-4 mt-4">
+                <button id="alertOkBtn" class="report-button-base bg-green-500 hover:bg-green-600">OK</button>
+                <button id="alertCancelBtn" class="report-button-base bg-gray-500 hover:bg-gray-600 hidden">Cancel</button>
+                <button id="alertConfirmBtn" class="report-button-base bg-red-500 hover:bg-red-600 hidden">Confirm</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Comment Modal -->
+    <div id="commentModal" class="fixed inset-0 bg-gray-900 bg-opacity-75 z-50 hidden items-center justify-center p-4">
+        <div class="bg-gray-700 p-8 rounded-lg shadow-2xl max-w-lg w-full space-y-4">
+            <h3 id="commentModalTitle" class="text-xl font-bold text-green-400 text-center">Add Comment for:</h3>
+            <p id="commentNameText" class="text-2xl font-bold text-white text-center"></p>
+            <textarea id="commentTextarea" class="w-full h-32 p-3 rounded-lg bg-gray-600 text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500 resize-none" placeholder="Type your comment here..."></textarea>
+            <div class="flex justify-end space-x-4">
+                <button id="saveCommentBtn" class="report-button-base bg-green-500 hover:bg-green-600">Save</button>
+                <button id="cancelCommentBtn" class="report-button-base bg-gray-500 hover:bg-gray-600">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Use a function to show custom alerts instead of the native alert()
+        function showCustomAlert(title, message) {
+            document.getElementById('alertTitle').textContent = title;
+            document.getElementById('alertMessage').textContent = message;
+            document.getElementById('alertOkBtn').classList.remove('hidden');
+            document.getElementById('alertCancelBtn').classList.add('hidden');
+            document.getElementById('alertConfirmBtn').classList.add('hidden');
+            document.getElementById('customAlert').classList.remove('hidden');
+            document.getElementById('customAlert').classList.add('flex');
+        }
+
+        // Use a function to show a custom confirmation dialog
+        function showCustomConfirm(title, message, onConfirmCallback) {
+            document.getElementById('alertTitle').textContent = title;
+            document.getElementById('alertMessage').textContent = message;
+            document.getElementById('alertOkBtn').classList.add('hidden');
+            document.getElementById('alertCancelBtn').classList.remove('hidden');
+            document.getElementById('alertConfirmBtn').classList.remove('hidden');
+            document.getElementById('customAlert').classList.remove('hidden');
+            document.getElementById('customAlert').classList.add('flex');
+
+            // Set up event listeners for this specific confirmation
+            const confirmBtn = document.getElementById('alertConfirmBtn');
+            const cancelBtn = document.getElementById('alertCancelBtn');
+
+            const handleConfirm = () => {
+                onConfirmCallback();
+                closeCustomAlert();
+                confirmBtn.removeEventListener('click', handleConfirm);
+                cancelBtn.removeEventListener('click', handleCancel);
+            };
+
+            const handleCancel = () => {
+                closeCustomAlert();
+                confirmBtn.removeEventListener('click', handleConfirm);
+                cancelBtn.removeEventListener('click', handleCancel);
+            };
+
+            confirmBtn.addEventListener('click', handleConfirm);
+            cancelBtn.addEventListener('click', handleCancel);
+        }
+        
+        function closeCustomAlert() {
+             document.getElementById('customAlert').classList.remove('flex');
+             document.getElementById('customAlert').classList.add('hidden');
+        }
+
+        document.getElementById('alertOkBtn').addEventListener('click', closeCustomAlert);
+        
+
+        // ========================
+        // STATE VARIABLES
+        // ========================
+        let allNames = []; // All names from the original file
+        let currentPool = []; // The list of names available for selection
+        let lastSelectedNames = []; // Names selected in the most recent spin (for persistent highlight)
+        let allTimeSelectedNames = []; // All names selected across all rounds
+        let selectionHistory = []; // Tracks each round of selections
+        let isSpinning = false;
+        let spinningInterval = null;
+        let isAdminLoggedIn = false; // New state variable for admin login status
+        let currentNameForComment = null; // Stores the name of the participant being commented on
+
+        const ADMIN_PASSWORD = 'password123'; // Hardcoded admin password
+
+        // ========================
+        // DOM ELEMENTS
+        // ========================
+        const adminLoginSection = document.getElementById('adminLoginSection');
+        const passwordInput = document.getElementById('passwordInput');
+        const loginBtn = document.getElementById('loginBtn');
+        const adminControlsSection = document.getElementById('adminControlsSection');
+        const logoutBtn = document.getElementById('logoutBtn');
+        const csvFile = document.getElementById('csvFile');
+        const fileStatus = document.getElementById('fileStatus');
+        const numToSelectInput = document.getElementById('numToSelect');
+        const spinDurationInput = document.getElementById('spinDuration');
+        const startSpinBtn = document.getElementById('startSpinBtn');
+        const namesDisplay = document.getElementById('namesDisplay');
+        const selectedNamesDisplay = document.getElementById('selectedNamesDisplay');
+        const generateReportBtn = document.getElementById('generateReportBtn');
+        const clearLastDrawBtn = document.getElementById('clearLastDrawBtn');
+        const clearAllBtn = document.getElementById('clearAllBtn');
+        const reportContainer = document.getElementById('reportContainer');
+        const reportContent = document.getElementById('reportContent');
+        const copyReportBtn = document.getElementById('copyReportBtn');
+        const commentModal = document.getElementById('commentModal');
+        const commentNameText = document.getElementById('commentNameText');
+        const commentTextarea = document.getElementById('commentTextarea');
+        const saveCommentBtn = document.getElementById('saveCommentBtn');
+        const cancelCommentBtn = document.getElementById('cancelCommentBtn');
+
+
+        // Initial state of buttons
+        startSpinBtn.disabled = true;
+        generateReportBtn.disabled = true;
+        clearLastDrawBtn.disabled = true;
+        clearAllBtn.disabled = true;
+
+        // ========================
+        // EVENT LISTENERS
+        // ========================
+        csvFile.addEventListener('change', handleFileUpload);
+        startSpinBtn.addEventListener('click', startSpin);
+        generateReportBtn.addEventListener('click', generateReport);
+        clearLastDrawBtn.addEventListener('click', () => {
+            if (selectionHistory.length > 0) {
+                 showCustomConfirm('Confirm Clear Last Draw', 'Are you sure you want to clear the results of the last spin?', clearLastDrawAction);
+            } else {
+                 showCustomAlert('No Draw to Clear', 'There are no recent selections to clear.');
+            }
+        });
+        clearAllBtn.addEventListener('click', () => {
+            if (allTimeSelectedNames.length > 0) {
+                showCustomConfirm('Confirm Clear All', 'Are you sure you want to clear ALL selections and restart?', clearAllAction);
+            } else {
+                showCustomAlert('Nothing to Clear', 'There are no names to clear.');
+            }
+        });
+        copyReportBtn.addEventListener('click', copyReport);
+        loginBtn.addEventListener('click', login);
+        logoutBtn.addEventListener('click', logout);
+        saveCommentBtn.addEventListener('click', saveComment);
+        cancelCommentBtn.addEventListener('click', closeCommentModal);
+
+
+        // ========================
+        // FUNCTIONS
+        // ========================
+
+        /**
+         * Handles the admin login process.
+         */
+        function login() {
+            if (passwordInput.value === ADMIN_PASSWORD) {
+                isAdminLoggedIn = true;
+                adminLoginSection.classList.add('hidden');
+                adminControlsSection.classList.remove('hidden');
+                showCustomAlert('Login Successful', 'Admin controls are now visible.');
+            } else {
+                showCustomAlert('Login Failed', 'Incorrect password. Please try again.');
+                passwordInput.value = '';
+            }
+        }
+
+        /**
+         * Handles the admin logout process.
+         */
+        function logout() {
+            isAdminLoggedIn = false;
+            adminLoginSection.classList.remove('hidden');
+            adminControlsSection.classList.add('hidden');
+            // Reset the password input for next login attempt
+            passwordInput.value = '';
+            showCustomAlert('Logged Out', 'You have been logged out of the admin section.');
+        }
+
+        /**
+         * Reads the uploaded CSV file and populates the name lists.
+         * @param {Event} event The file change event.
+         */
+        function handleFileUpload(event) {
+            if (!isAdminLoggedIn) return; // Prevent action if not logged in
+
+            const file = event.target.files[0];
+            if (!file) {
+                return;
+            }
+
+            // Check file extension.
+            const fileName = file.name;
+            const fileExt = fileName.split('.').pop().toLowerCase();
+            if (fileExt !== 'csv' && fileExt !== 'xlsx') {
+                 showCustomAlert('Invalid File', 'Please upload a valid CSV or Excel file.');
+                 return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const text = e.target.result;
+                // Simple CSV parsing: split by newline, then by comma, and take the first column
+                const names = text.split('\n')
+                                .map(line => line.split(',')[0].trim())
+                                .filter(name => name !== '') // Filter out empty strings
+                                .map(name => name.replace(/^"|"$/g, '')); // Remove leading/trailing double quotes
+                
+                // If there's a header row, we'll assume it's "Name" and remove it.
+                if (names.length > 0 && names[0].toLowerCase() === 'name') {
+                    names.shift();
+                }
+
+                if (names.length === 0) {
+                    fileStatus.textContent = 'No names found in the file.';
+                    startSpinBtn.disabled = true;
+                    return;
+                }
+
+                // Convert names to objects with first and last name properties
+                allNames = names.map(name => {
+                    const parts = name.split(' ');
+                    const firstName = parts.shift();
+                    const lastName = parts.join(' ') || '';
+                    return { full: name, first: firstName, last: lastName };
+                });
+                
+                currentPool = [...allNames];
+                allTimeSelectedNames = [];
+                selectionHistory = [];
+                fileStatus.textContent = `File loaded! Found ${allNames.length} names.`;
+                startSpinBtn.disabled = false;
+                updateDisplay();
+                updateSelectedDisplay();
+            };
+            // For Excel files (.xlsx), we will prompt the user to use a CSV instead.
+            if (fileExt === 'xlsx') {
+                showCustomAlert('Excel File Warning', 'Please convert your Excel file to CSV format for best results. The app will attempt to process it, but may not work as expected.');
+            }
+            reader.readAsText(file);
+        }
+
+        /**
+         * Updates the main display with the current pool of names.
+         */
+        function updateDisplay() {
+            namesDisplay.innerHTML = '';
+            if (allNames.length === 0) {
+                namesDisplay.innerHTML = '<div class="text-center text-gray-500 p-4 w-full">Upload a file to see names.</div>';
+                return;
+            }
+
+            allNames.forEach(nameObj => {
+                const nameElement = document.createElement('div');
+                nameElement.classList.add(
+                    'p-3', 'rounded-lg', 'text-center', 'font-medium', 'break-words', 'transition-all', 'duration-300', 'flex', 'flex-col', 'items-center'
+                );
+
+                const firstNameSpan = document.createElement('span');
+                firstNameSpan.textContent = nameObj.first;
+                firstNameSpan.classList.add('block');
+                nameElement.appendChild(firstNameSpan);
+
+                if (nameObj.last) {
+                    const lastNameSpan = document.createElement('span');
+                    lastNameSpan.textContent = nameObj.last;
+                    lastNameSpan.classList.add('block', 'text-sm', 'opacity-75', 'mt-1');
+                    nameElement.appendChild(lastNameSpan);
+                }
+                
+                if (lastSelectedNames.includes(nameObj.full)) {
+                    nameElement.classList.add('last-selected');
+                } else if (allTimeSelectedNames.includes(nameObj.full)) {
+                    nameElement.classList.add('dimmed');
+                } else {
+                    // This is the updated section for white background and black text
+                    nameElement.classList.add('bg-white', 'text-black');
+                }
+                
+                namesDisplay.appendChild(nameElement);
+            });
+            
+            // Enable/disable the control buttons based on state
+            const hasSelections = allTimeSelectedNames.length > 0;
+            clearLastDrawBtn.disabled = selectionHistory.length === 0;
+            clearAllBtn.disabled = !hasSelections;
+            generateReportBtn.disabled = !hasSelections;
+        }
+
+        /**
+         * Updates the display for selected names.
+         */
+        function updateSelectedDisplay() {
+            selectedNamesDisplay.innerHTML = '';
+            if (selectionHistory.length === 0) {
+                 selectedNamesDisplay.innerHTML = '<div class="text-center text-gray-500 p-4 w-full">No names selected yet.</div>';
+                 return;
+            }
+
+            selectionHistory.forEach((round, index) => {
+                const roundContainer = document.createElement('div');
+                roundContainer.classList.add('mb-4', 'p-4', 'rounded-lg', 'bg-gray-700');
+
+                const roundTitle = document.createElement('p');
+                roundTitle.classList.add('font-bold', 'text-sm', 'text-gray-300', 'mb-2');
+                roundTitle.textContent = `Round ${index + 1} - ${new Date(round.timestamp).toLocaleString()}`;
+                roundContainer.appendChild(roundTitle);
+
+                const namesWrapper = document.createElement('div');
+                namesWrapper.classList.add('flex', 'flex-wrap', 'gap-2');
+                
+                round.names.forEach(nameObj => {
+                    const nameElement = document.createElement('div');
+                    nameElement.classList.add(
+                        'flex', 'items-center', 'bg-green-500', 'text-white', 'p-2', 'px-4', 'rounded-full', 'font-bold', 'shadow-md', 'scale-100'
+                    );
+                    
+                    const nameDisplaySpan = document.createElement('span');
+                    nameDisplaySpan.classList.add('flex', 'flex-col', 'items-center');
+                    
+                    const firstNameSpan = document.createElement('span');
+                    firstNameSpan.textContent = nameObj.first;
+                    nameDisplaySpan.appendChild(firstNameSpan);
+
+                    if (nameObj.last) {
+                        const lastNameSpan = document.createElement('span');
+                        lastNameSpan.textContent = nameObj.last;
+                        lastNameSpan.classList.add('text-xs', 'opacity-75');
+                        nameDisplaySpan.appendChild(lastNameSpan);
+                    }
+
+                    nameElement.appendChild(nameDisplaySpan);
+
+                    // Add comment icon if admin is logged in
+                    if (isAdminLoggedIn) {
+                        const commentIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                        commentIcon.setAttribute('viewBox', '0 0 24 24');
+                        commentIcon.setAttribute('class', 'comment-icon');
+                        commentIcon.innerHTML = `<path d="M12 2C6.486 2 2 6.486 2 12c0 3.398 1.83 6.367 4.544 8.016L6 22l3.018-2.285C10.057 19.897 11.018 20 12 20c5.514 0 10-4.486 10-10S17.514 2 12 2zm0 18c-3.238 0-6.19-1.92-7.534-4.887L4 16.587v-4.587c0-4.411 3.589-8 8-8s8 3.589 8 8-3.589 8-8 8zm4-9c0 .552-.448 1-1 1h-6c-.552 0-1-.448-1-1s.448-1 1-1h6c.552 0 1 .448 1 1zm-4 4c-.552 0-1-.448-1-1s.448-1 1-1h2c.552 0 1 .448 1 1s-.448 1-1 1h-2z"/>`;
+                        commentIcon.addEventListener('click', () => openCommentModal(nameObj.full, nameObj.comment || ''));
+                        nameElement.appendChild(commentIcon);
+                    }
+
+                    namesWrapper.appendChild(nameElement);
+                    
+                    // Display existing comment if it exists
+                    if (nameObj.comment) {
+                        const commentElement = document.createElement('p');
+                        commentElement.textContent = `Note: ${nameObj.comment}`;
+                        commentElement.classList.add('text-sm', 'text-gray-400', 'mt-1', 'pl-4');
+                        namesWrapper.appendChild(commentElement);
+                    }
+                });
+
+                roundContainer.appendChild(namesWrapper);
+                selectedNamesDisplay.appendChild(roundContainer);
+            });
+        }
+
+        /**
+         * Starts the spinning animation and random selection.
+         */
+        function startSpin() {
+            if (!isAdminLoggedIn) return; // Prevent action if not logged in
+            if (isSpinning) return;
+
+            // Exclude previously selected names from the current pool
+            const availableNames = allNames.filter(nameObj => !allTimeSelectedNames.includes(nameObj.full));
+            if (availableNames.length === 0) {
+                showCustomAlert('No Names Available', 'All names have been selected. Please upload a new file to continue.');
+                return;
+            }
+
+            // Get admin settings
+            const numToSelect = parseInt(numToSelectInput.value, 10);
+            const spinDuration = parseInt(spinDurationInput.value, 10) * 1000;
+
+            if (numToSelect > availableNames.length) {
+                showCustomAlert('Cannot Select', `You can only select up to ${availableNames.length} names.`);
+                return;
+            }
+            if (numToSelect < 1) {
+                showCustomAlert('Invalid Number', 'Please select at least one name.');
+                return;
+            }
+
+            isSpinning = true;
+            startSpinBtn.disabled = true;
+            startSpinBtn.textContent = 'Spinning...';
+            
+            // Clear all previous visual highlights from the main display
+            namesDisplay.childNodes.forEach(child => child.classList.remove('selected', 'last-selected', 'highlight'));
+            
+            // Start "wheel of fortune" animation
+            let currentIndex = 0;
+            const allNameElements = Array.from(namesDisplay.childNodes).filter(el => !el.classList.contains('dimmed'));
+            spinningInterval = setInterval(() => {
+                // Remove highlight from previous name
+                if (allNameElements[currentIndex]) {
+                    allNameElements[currentIndex].classList.remove('highlight');
+                }
+                
+                // Generate a random index instead of incrementing
+                currentIndex = Math.floor(Math.random() * allNameElements.length);
+                
+                // Add highlight to the current name
+                if (allNameElements[currentIndex]) {
+                    allNameElements[currentIndex].classList.add('highlight');
+                }
+            }, 100);
+
+            // Stop the spinning and select the names
+            setTimeout(() => {
+                clearInterval(spinningInterval);
+                isSpinning = false;
+                startSpinBtn.disabled = false;
+                startSpinBtn.textContent = 'Start Spinning';
+                
+                // Clear any lingering highlight
+                allNameElements.forEach(el => el.classList.remove('highlight'));
+                
+                // Perform the random selection
+                const newSelectedNames = [];
+                const tempPool = [...availableNames];
+                for (let i = 0; i < numToSelect; i++) {
+                    const randomIndex = Math.floor(Math.random() * tempPool.length);
+                    const selectedName = tempPool[randomIndex];
+                    newSelectedNames.push({ full: selectedName.full, first: selectedName.first, last: selectedName.last, comment: '' });
+                    
+                    // Remove selected name from the pool for this round to prevent duplicates
+                    tempPool.splice(randomIndex, 1);
+                }
+
+                // Add to the all-time selected list, last selected list, and selection history
+                allTimeSelectedNames = [...allTimeSelectedNames, ...newSelectedNames.map(n => n.full)];
+                lastSelectedNames = [...newSelectedNames.map(n => n.full)];
+                selectionHistory.push({ timestamp: new Date().toISOString(), names: newSelectedNames });
+                
+                // Visually highlight the selected names with a temporary pulse
+                newSelectedNames.forEach(nameObj => {
+                    const nameElement = Array.from(namesDisplay.childNodes).find(el => el.querySelector('span').textContent === nameObj.first);
+                    if (nameElement) {
+                        nameElement.classList.add('selected');
+                    }
+                });
+
+                // After the pulse animation finishes, update the permanent state
+                setTimeout(() => {
+                    updateDisplay(); // Re-render to show the new last-selected state
+                    updateSelectedDisplay();
+                }, 1200); // 1.2s delay to let the 'selected' animation complete
+            }, spinDuration);
+        }
+        
+        /**
+         * Clears the results of the last spin, reverting the state.
+         */
+        function clearLastDrawAction() {
+            const lastRound = selectionHistory.pop();
+            const namesToRestore = lastRound.names.map(nameObj => nameObj.full);
+
+            // Remove the names from allTimeSelectedNames
+            allTimeSelectedNames = allTimeSelectedNames.filter(name => !namesToRestore.includes(name));
+
+            // Restore the names to the current pool
+            const namesToRestoreObjs = allNames.filter(nameObj => namesToRestore.includes(nameObj.full));
+            currentPool = [...currentPool, ...namesToRestoreObjs];
+
+            // Update lastSelectedNames to the new last round, or empty if no rounds are left
+            lastSelectedNames = selectionHistory.length > 0 ? selectionHistory[selectionHistory.length - 1].names.map(n => n.full) : [];
+
+            showCustomAlert('Last Draw Cleared', `${namesToRestore.length} name(s) have been restored to the selection pool.`);
+            updateDisplay();
+            updateSelectedDisplay();
+        }
+
+        /**
+         * Clears all selections, resetting the application to its initial state (after file upload).
+         */
+        function clearAllAction() {
+            currentPool = [...allNames];
+            lastSelectedNames = [];
+            allTimeSelectedNames = [];
+            selectionHistory = [];
+            reportContainer.classList.add('hidden');
+
+            showCustomAlert('All Selections Cleared', 'The selection history has been cleared and all names are now active again.');
+            updateDisplay();
+            updateSelectedDisplay();
+        }
+
+        /**
+         * Generates and displays a report of all selected names with a timestamp.
+         */
+        function generateReport() {
+            let reportText = `Random Name Selection Report\n`;
+            reportText += `Date Generated: ${new Date().toLocaleString()}\n\n`;
+
+            if (selectionHistory.length === 0) {
+                reportText += "No names have been selected yet.";
+            } else {
+                selectionHistory.forEach((round, index) => {
+                    reportText += `--- Round ${index + 1} (${new Date(round.timestamp).toLocaleString()}) ---\n`;
+                    round.names.forEach(nameObj => {
+                        reportText += `- ${nameObj.full}`;
+                        if (nameObj.comment) {
+                            reportText += ` (Note: ${nameObj.comment})`;
+                        }
+                        reportText += `\n`;
+                    });
+                    reportText += `\n`;
+                });
+            }
+            
+            reportContent.textContent = reportText;
+            reportContainer.classList.remove('hidden');
+        }
+
+        /**
+         * Copies the generated report to the clipboard.
+         */
+        function copyReport() {
+            const textToCopy = reportContent.textContent;
+            const tempInput = document.createElement('textarea');
+            tempInput.value = textToCopy;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            try {
+                document.execCommand('copy');
+                showCustomAlert('Copied!', 'Report copied to clipboard.');
+            } catch (err) {
+                showCustomAlert('Error', 'Failed to copy report.');
+            }
+            document.body.removeChild(tempInput);
+        }
+
+        /**
+         * Opens the comment modal for a specific name.
+         * @param {string} name The full name of the participant to comment on.
+         * @param {string} currentComment The current comment text.
+         */
+        function openCommentModal(name, currentComment) {
+            currentNameForComment = name;
+            commentNameText.textContent = name;
+            commentTextarea.value = currentComment;
+            commentModal.classList.remove('hidden');
+            commentModal.classList.add('flex');
+        }
+        
+        /**
+         * Closes the comment modal.
+         */
+        function closeCommentModal() {
+            commentModal.classList.remove('flex');
+            commentModal.classList.add('hidden');
+        }
+
+        /**
+         * Saves the comment for the selected name.
+         */
+        function saveComment() {
+            const comment = commentTextarea.value.trim();
+            if (currentNameForComment) {
+                // Find the name in the selection history and add the comment
+                selectionHistory.forEach(round => {
+                    const nameObj = round.names.find(n => n.full === currentNameForComment);
+                    if (nameObj) {
+                        nameObj.comment = comment;
+                    }
+                });
+                updateSelectedDisplay();
+                showCustomAlert('Comment Saved', `Comment for ${currentNameForComment} has been saved.`);
+            }
+            closeCommentModal();
+        }
+
+        // Initial update
+        updateDisplay();
+        updateSelectedDisplay();
+    </script>
+</body>
+</html>
